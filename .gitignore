@@ -1,0 +1,22 @@
+# Java / Maven
+backend/target/
+*.class
+*.jar
+*.log
+
+# SQLite runtime data
+backend/data/
+*.db
+*.db-shm
+*.db-wal
+
+# Frontend build output & dependencies
+frontend/node_modules/
+frontend/dist/
+backend/src/main/resources/static/*
+
+# IDE / OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
