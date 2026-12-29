@@ -1,13 +1,9 @@
 package com.example.csvvalidator.service;
 
-import java.io.IOException;
-import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
-import org.apache.commons.csv.CSVFormat;
-import org.apache.commons.csv.CSVPrinter;
 import org.springframework.stereotype.Service;
 
 import com.example.csvvalidator.entity.UploadDO;
@@ -22,6 +18,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
  * Generates downloadable CSV content from persisted history data.
  * - valid.csv: original three columns (original header order), header always kept
  * - invalid.csv: original three columns + seq + errors, header always kept
+ * RFC 4180 escaping: only values containing comma, quote, CR or LF are quoted;
+ * empty values stay unquoted. UTF-8 without BOM, CRLF record separator.
  */
 @Service
 public class CsvExportService {
@@ -62,19 +60,36 @@ public class CsvExportService {
     }
 
     private byte[] writeCsv(List<String> header, List<List<String>> rows) {
-        StringWriter out = new StringWriter();
-        CSVFormat format = CSVFormat.DEFAULT.builder()
-                .setRecordSeparator("\r\n")
-                .build();
-        try (CSVPrinter printer = new CSVPrinter(out, format)) {
-            printer.printRecord(header);
-            for (List<String> row : rows) {
-                printer.printRecord(row);
-            }
-        } catch (IOException e) {
-            throw new BusinessException(ErrorCode.INTERNAL_ERROR, "生成下载文件失败");
+        StringBuilder out = new StringBuilder();
+        appendRow(out, header);
+        for (List<String> row : rows) {
+            appendRow(out, row);
         }
         return out.toString().getBytes(StandardCharsets.UTF_8);
+    }
+
+    private void appendRow(StringBuilder out, List<String> values) {
+        for (int i = 0; i < values.size(); i++) {
+            if (i > 0) {
+                out.append(',');
+            }
+            out.append(escape(values.get(i)));
+        }
+        out.append("\r\n");
+    }
+
+    private String escape(String value) {
+        if (value == null || value.isEmpty()) {
+            return "";
+        }
+        boolean needQuote = value.indexOf(',') >= 0
+                || value.indexOf('"') >= 0
+                || value.indexOf('\n') >= 0
+                || value.indexOf('\r') >= 0;
+        if (!needQuote) {
+            return value;
+        }
+        return "\"" + value.replace("\"", "\"\"") + "\"";
     }
 
     private List<String> rowForColumns(List<String> columns, ValidationRecordDO record) {

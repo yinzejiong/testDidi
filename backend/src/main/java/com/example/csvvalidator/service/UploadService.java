@@ -2,6 +2,8 @@ package com.example.csvvalidator.service;
 
 import java.io.IOException;
 import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
 
@@ -28,6 +30,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 @Service
 public class UploadService {
+
+    /** Fixed-width UTC timestamp so history ordering by uploaded_at is always chronological. */
+    private static final DateTimeFormatter UPLOADED_AT_FORMATTER =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'").withZone(ZoneOffset.UTC);
 
     private final CsvFileParser parser;
     private final ValidationEngine engine;
@@ -70,7 +76,7 @@ public class UploadService {
 
         UploadDO upload = new UploadDO();
         upload.setFilename(filename);
-        upload.setUploadedAt(Instant.now().toString());
+        upload.setUploadedAt(UPLOADED_AT_FORMATTER.format(Instant.now()));
         upload.setColumnsJson(writeJson(outcome.columns()));
         upload.setTotalCount(outcome.total());
         upload.setValidCount(outcome.valid());

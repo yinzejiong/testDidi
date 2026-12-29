@@ -101,7 +101,8 @@ class ApiIntegrationTest {
         JsonNode body = objectMapper.readTree(result.getResponse().getContentAsString(StandardCharsets.UTF_8));
         long uploadId = body.get("id").asLong();
         assertThat(uploadId).isPositive();
-        assertThat(body.get("uploadedAt").asText()).isNotBlank();
+        assertThat(body.get("uploadedAt").asText())
+                .matches("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z");
 
         assertThat(uploadMapper.selectCount(new QueryWrapper<>())).isEqualTo(1);
         assertThat(recordMapper.selectCount(new QueryWrapper<>())).isEqualTo(6);

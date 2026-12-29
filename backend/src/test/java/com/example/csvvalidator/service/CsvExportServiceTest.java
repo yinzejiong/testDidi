@@ -50,6 +50,10 @@ class CsvExportServiceTest {
 
         byte[] bytes = service.exportInvalid(upload, records);
 
+        String raw = new String(bytes, StandardCharsets.UTF_8);
+        assertThat(raw).contains("\r\n,bad-email,研发,2,姓名不能为空；邮箱格式不正确\r\n");
+        assertThat(raw).doesNotContain("\"\"");
+
         List<List<String>> rows = parse(bytes);
         assertThat(rows).hasSize(3);
         assertThat(rows.get(0)).containsExactly("name", "email", "department", "seq", "errors");
