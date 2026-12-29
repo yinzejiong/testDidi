@@ -2,6 +2,12 @@
 
 本地单用户 CSV 数据校验工具：上传 CSV 文件，后端逐条解析与校验，页面展示统计结果、明细表格并支持按校验结果筛选，可下载 `valid.csv` / `invalid.csv`，所有上传历史通过 SQLite 持久化保存，刷新页面或重启服务后仍可查看和重新下载。
 
+## 实际耗时与完成情况
+
+- **实际耗时**：初版约 1 小时 40 分钟（14:57 开始需求分析与方案确认；15:30–15:48 下载并校验 JDK 21 / Node 22 / Maven 3.9；15:48–16:02 后端实现与测试；16:02–16:23 前端实现、构建与端到端验证；16:23–16:35 文档与 Git 提交）。之后按原始 `机试.doc` 逐条复核，补充重启持久化自动化测试、导出空值格式与历史时间排序稳定性改进、文档修订，约 20 分钟。
+- **完成情况**：需求第 2–4 节列出的上传与处理状态、后端校验、统计/表格展示与筛选、valid.csv/invalid.csv 下载、历史列表/详情/重新下载、SQLite 持久化、异常处理、自动化测试与页面流程验证均已完成并通过。
+- **未完成项**：远端 Git 仓库尚未创建和推送（本地仓库已有正常提交历史）；按约定需由使用者提供远端仓库地址并授权后推送。功能层面无未完成项。
+
 ## 功能特性
 
 - **上传与处理状态**：支持点击或拖拽上传 `.csv` 文件（UTF-8，最大 5MB），上传后显示处理中状态。
@@ -23,7 +29,7 @@
 | Spring Boot | 3.5.16 | Web / Validation / Test |
 | MyBatis-Plus | 3.5.19（`mybatis-plus-spring-boot3-starter`） | 数据访问，自增主键、Lambda 查询 |
 | SQLite JDBC | 3.55.0.0 | 本地文件数据库 |
-| Apache Commons CSV | 1.14.1 | CSV 解析与导出 |
+| Apache Commons CSV | 1.14.1 | CSV 解析（导出使用标准 RFC 4180 转义） |
 | springdoc-openapi | 2.10.3 | Swagger UI / OpenAPI |
 | Maven | 3.9.16 | 构建与测试 |
 
@@ -48,6 +54,7 @@
 ├── README.md
 ├── AI_USAGE.md
 ├── sample.csv                     # 示例数据（6 条：合格 3、不合格 3）
+├── docs/screenshots/              # 页面验证截图（AI_USAGE 引用）
 ├── scripts/
 │   ├── env.sh                     # 会话级 JDK 21 / Node 22 / Maven 3.9 环境
 │   ├── dev-backend.sh             # 开发模式后端（8080）
@@ -77,6 +84,7 @@
 │           │   ├── parser/CsvFileParserTest.java
 │           │   ├── validator/ValidationEngineTest.java
 │           │   ├── service/CsvExportServiceTest.java
+│           │   ├── service/RestartPersistenceTest.java
 │           │   └── controller/ApiIntegrationTest.java
 │           └── resources/fixtures/
 │               ├── sample.csv
@@ -108,7 +116,7 @@
 - Node 22（npm 10.9.9）：`/Users/yinzejiong/software/node-22/bin`
 - Maven 3.9.16：`/Users/yinzejiong/software/maven-3.9/bin`
 
-`scripts/env.sh` 仅在脚本会话内将上述路径前置到 `JAVA_HOME` / `PATH`。如果在其他机器运行，请安装 JDK 21、Node 22、Maven 3.9 后修改 `scripts/env.sh` 中的路径（或直接保证这些命令在 `PATH` 中）。
+`scripts/env.sh` 仅在本地目录存在时于脚本会话内切换这些版本（不修改系统默认版本）；如果不存在 `/Users/yinzejiong/software` 下的目录，会自动回退到当前 `PATH` 中的版本。因此新克隆仓库在其他机器运行时，只需预先安装 JDK 21+、Node 22+、Maven 3.9+ 并加入 `PATH`，无需修改脚本。
 
 首次下载 Maven / npm 依赖需要网络；如需代理，可在执行前设置 `http_proxy`、`https_proxy`，并为 Maven 设置：
 
@@ -278,14 +286,22 @@ CREATE INDEX IF NOT EXISTS idx_records_upload_seq ON validation_records (upload_
 
 ## 自动化测试
 
-后端共 **31** 个自动化测试（JUnit 5 + AssertJ + MockMvc + 临时 SQLite 文件）：
+后端共 **32** 个自动化测试（JUnit 5 + AssertJ + MockMvc + 临时 SQLite 文件）：
 
 | 测试类 | 数量 | 覆盖范围 |
 | --- | --- | --- |
 | `CsvFileParserTest` | 11 | 引号逗号、空行/纯空白行与 `,, ` 数据行、BOM、列顺序与额外列、仅表头、缺列（大小写敏感）、重复列、未闭合引号、字段数不一致、空文件、非法 UTF-8 |
 | `ValidationEngineTest` | 8 | 样例 6/3/3 逐条断言、多错误组合、空邮箱只报必填、大小写与空白去重并保留原大小写、无效记录不占邮箱、仅格式有效记录参与去重、部门可空 |
-| `CsvExportServiceTest` | 3 | valid 原始列顺序与逗号引号转义、invalid 增加 `seq`/`errors`、仅表头导出 |
+| `CsvExportServiceTest` | 3 | valid 原始列顺序与逗号引号转义、invalid 增加 `seq`/`errors` 且空值不输出多余引号、仅表头导出 |
 | `ApiIntegrationTest` | 9 | 上传样例与历史持久化、valid/invalid 下载内容与响应头、空行与逗号行、仅表头、各类失败不写历史、历史倒序/详情/404/非法 id、列顺序与额外列、BOM 与大写扩展名、OpenAPI 文档 |
+| `RestartPersistenceTest` | 1 | 同一 SQLite 文件先后启动两个独立 Spring 上下文模拟服务重启，验证历史列表、详情与重新下载仍可用 |
+
+最近一次执行 `mvn clean package` 的测试结果：
+
+```text
+Tests run: 32, Failures: 0, Errors: 0, Skipped: 0
+BUILD SUCCESS
+```
 
 构建脚本 `scripts/build.sh` 中的 `mvn clean package` 会自动执行全部测试；前端通过 `vue-tsc --noEmit` 严格类型检查与 `vite build` 验证。
 
@@ -295,7 +311,8 @@ CREATE INDEX IF NOT EXISTS idx_records_upload_seq ON validation_records (upload_
 - 使用 `sample.csv` 通过页面拖拽区上传：统计 6/3/3、明细与错误文案正确；筛选 合格/不合格/全部 分别展示 3/3/6 条；下载链接与内容正确。
 - 上传缺少 `department` 的文件：页面展示中文错误提示，历史数量不增加。
 - 重启服务后历史记录仍存在，旧记录的详情与 `valid.csv` 下载正常。
-- 额外验证：6.7MB 文件返回 413 `FILE_TOO_LARGE`；非 multipart 请求返回 400 `FILE_REQUIRED`；未闭合引号提示具体行号。
+- 额外验证：6.7MB 文件返回 413 `FILE_TOO_LARGE`；非 multipart 请求返回 400 `FILE_REQUIRED`；未闭合引号提示具体行号；`invalid.csv` 空字段输出为空白而非 `""`。
+- 浏览器验证截图：[上传结果与筛选](docs/screenshots/upload-result.png)、[缺少必需列错误提示](docs/screenshots/missing-column-error.png)。
 
 ## 关键设计决策与假设
 
@@ -313,7 +330,7 @@ CREATE INDEX IF NOT EXISTS idx_records_upload_seq ON validation_records (upload_
 | D10 | 失败上传在解析/校验阶段直接抛业务异常，解析校验完成后才开启写库，保证不产生脏历史 |
 | D11 | 先本地 Git 提交，远端仓库由使用者自行创建并授权后推送 |
 
-## 已知限制
+## 已知问题与限制
 
 - 仅面向本地单用户使用，无登录鉴权与多用户隔离；CORS 仅放行本机 Vite 开发端口。
 - 历史记录仅支持查看与下载，未提供删除功能（需求未要求）。

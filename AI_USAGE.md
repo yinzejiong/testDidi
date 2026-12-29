@@ -1,49 +1,41 @@
 # AI 使用说明（AI_USAGE）
 
-## 使用的工具
+## 使用的 AI 工具
 
-- **Qoder**（IDE 内置 AI 编程助手）：用于需求分析、方案对比、环境升级协助、代码实现、自动化测试编写、文档起草与验证。
-- 辅助系统命令：`textutil`（解析 `机试.doc` 文本）、`curl`、`python3`（接口响应断言）等。
+- **Qoder**（IDE 内置 AI 编程助手）：需求拆解、技术方案对比、环境升级协助、代码生成、自动化测试编写、文档起草与验证。
+- 辅助命令：`textutil` 读取 `机试.doc`；`curl` / `python3` 做接口响应断言；浏览器自动化走页面流程并截图。
 
-## AI 参与的环节
+## 任务推进方式
 
-1. **需求分析与方案设计**
-   - 解析 `机试.doc` 需求并整理 3 套前后端技术方案对比；在确定 Java + Vue3 后继续整理 3 套子方案，分析旧环境（Java 8 / Node 14 / npm 6）限制与升级影响。
-   - 输出方案 B 的详细技术方案、版本调研与风险清单（R01–R25）、待确认决策点（D1–D11），在得到确认后才开始编码。
-2. **环境升级（AI 协助操作）**
-   - 诊断 Homebrew 升级受 CLT / git 版本限制的问题，改为下载官方发行包（Temurin JDK 21.0.13.1、Node 22.24.0、Maven 3.9.16）到 `/Users/yinzejiong/software` 并校验 SHA256/SHA512；未修改系统默认 Java 8 / Node 14，仅在 `scripts/env.sh` 会话级切换。
-3. **代码实现**
-   - 后端 Spring Boot 3.5.16 + MyBatis-Plus 3.5.19 + SQLite + Commons CSV + springdoc 的脚手架、解析器、校验引擎、持久化、导出、异常处理、CORS、SPA 转发，代码基本由 AI 生成。
-   - 后端自动化测试（31 个用例）与测试夹具由 AI 生成，并实际运行通过。
-   - 前端 Vue 3 + Vite + TypeScript + Ant Design Vue + Pinia + Vue Router 的全部页面、组件、状态管理、API 封装与样式由 AI 生成；`vue-tsc --noEmit && vite build` 通过。
-   - 运行脚本（`scripts/env.sh`、`dev-backend.sh`、`dev-frontend.sh`、`build.sh`、`start.sh`）、`sample.csv`、`README.md` 与本文档由 AI 生成。
-4. **验证**
-   - AI 执行 `mvn test` / `mvn clean package`，修复编译与运行中发现的问题；
-   - 启动单端口 fat jar 后使用 `curl` 验证上传、历史、下载、错误提示、重启持久化、SPA 路由回退、Swagger；
-   - 使用浏览器自动化对页面进行端到端操作验证（上传 `sample.csv`、统计与表格断言、筛选、历史详情跳转与刷新、下载链接、缺列错误提示不新增历史）；另通过桌面尺寸布局测量确认表格列与统计卡片布局正常。
+1. **先方案后编码**：解析需求后先给 3 套前后端方案对比；选定 Java + Vue3 后再给 3 套子方案；选定方案 B 后先输出风险清单（R01–R25）与待确认决策（D1–D11），确认后才编码。
+2. **环境升级**：原机为 Java 8 / Node 14 / 无 Maven，不满足 Spring Boot 3 + Vite 7。AI 协助下载官方 Temurin JDK 21.0.13.1、Node 22.24.0、Maven 3.9.16 到 `/Users/yinzejiong/software` 并校验 SHA256/SHA512；`scripts/env.sh` 仅在脚本会话内切换版本，不改系统默认环境。
+3. **编码实现**：按确认的 D1–D11 生成后端（解析、校验、SQLite 持久化、导出、异常处理）、前端（工作台、筛选、下载、历史列表/详情）、脚本、测试与文档初稿。
+4. **验证迭代**：运行 `mvn test` / `mvn clean package`、`vue-tsc --noEmit && vite build`、单端口 `curl` 验收和浏览器端到端操作；发现问题后修复并回归。
 
-## AI 生成内容与人工判断的边界
+## 真实关键交互与修改记录
 
-- 所有实现代码（后端、前端、脚本、测试、文档初稿）均由 AI 根据用户确认的方案与 D1–D11 决策生成。
-- 用户负责：确认技术选型（Java + Vue3、方案 B）、确认环境升级、审阅详细方案与风险清单后授权开始编码。
-- AI 在实现过程中发现并修正的问题（均为实际运行验证后修复）：
-  - 真实 HTTP 非 multipart 请求 `POST /api/uploads` 原先落入兜底异常返回 500，已补充 `HttpMediaTypeNotSupportedException` 处理，返回 400 `FILE_REQUIRED` 中文提示；同步补充集成测试。
-  - Commons CSV 未闭合引号原始异常信息为英文内部文案，已转换为「第 N 行存在未闭合的引号，请检查引号是否成对闭合」并补充单测断言。
-  - 清理了未使用的 import；修正了测试中不存在的 AssertJ 字节数组断言 API。
+1. **需求与决策确认**
+   - 用户：先要求「整理 3 份不同的前后端技术实现方案让我选择」，随后选择 Java + Vue3；在给出方案 B 后要求「标记所有风险点让我确认后才能开始编码」，确认后指示「帮我编码实现并完成所有自动化测试，遇到不确定的情况请询问我」。
+   - 处理：实现严格遵循确认的 D1–D11（如 `valid.csv` 三列原始顺序、`invalid.csv` 增加 `seq`/`errors`、UTF-8 无 BOM、额外列忽略但字段数不一致判解析失败、失败上传不写历史）。
+2. **非 multipart 上传返回 500 的定位与修复**
+   - 复现：单端口启动后执行 `curl -X POST http://localhost:8080/api/uploads`，实际返回 `{"code":"INTERNAL_ERROR",...}` / HTTP 500。
+   - 原因：`@PostMapping(consumes = multipart/form-data)` 的 `HttpMediaTypeNotSupportedException` 落入兜底异常处理。
+   - 修复：在 `GlobalExceptionHandler` 增加该异常处理，返回 400 `FILE_REQUIRED` 与中文提示；在 `ApiIntegrationTest` 补充 JSON 请求断言。重跑 `mvn clean package` 后再次 `curl` 验证返回 400 中文提示。
+3. **CSV 未闭合引号错误文案优化**
+   - 复现：上传未闭合引号文件返回 `CSV 解析失败：org.apache.commons.csv.CSVException: (startline 2) EOF reached before encapsulated token finished`，暴露英文内部异常。
+   - 修复：在 `CsvFileParser` 中识别该异常并转换为「第 2 行存在未闭合的引号，请检查引号是否成对闭合」，同步修改 `CsvFileParserTest` 断言；重新构建后 `curl` 复测确认。
+4. **编译错误处理**：集成测试最初使用 `assertThat(bytes).doesNotStartWith((byte) 0xEF, ...)`，编译报错（AssertJ 无该 API）；改为断言 UTF-8 字符串不以 `\uFEFF` 开头后测试通过。
 
-## 我对实现的理解与验证情况
+## 如何检查结果
 
-以下内容我能够结合代码与测试说明：
+- **自动化测试**：`mvn clean package` 执行 32 个测试全部通过——`CsvFileParserTest` 11、`ValidationEngineTest` 8、`CsvExportServiceTest` 3、`ApiIntegrationTest` 9、`RestartPersistenceTest` 1（用同一 SQLite 文件启动两个 Spring 上下文模拟重启，验证历史、详情、下载仍可用）。
+- **接口验收**：`curl` 验证样例统计 6/3/3、筛选 3/3/6、valid/invalid 下载内容与响应头、空文件/缺列/未闭合引号/非法 UTF-8/超大文件/非 multipart 的错误提示、重启后历史与下载可用、`/history/:id` 刷新回退与 Swagger。
+- **页面验收**：浏览器自动化完成 首页加载 → 历史详情跳转与刷新 → 上传 `sample.csv` → 统计/表格/筛选断言 → 下载链接检查 → 上传缺列文件错误提示且历史不增加；另用 1440×900 嵌入视口测量确认桌面布局无重叠。
+- **截图**：<img src="docs/screenshots/upload-result.png" alt="上传结果与筛选" width="280" /> <img src="docs/screenshots/missing-column-error.png" alt="缺少必需列错误提示" width="280" />
+- **复核修订**：逐条对照 `机试.doc` 复核时，修正了导出空值输出（不再输出 `""`）、历史时间固定为毫秒精度 UTC 字符串（保证倒序稳定）、`env.sh` 在非本机环境回退 `PATH`，并新增重启持久化自动化测试。
 
-- **CSV 解析**：`CsvFileParser` 先用严格 UTF-8 解码器识别非法编码并剥离 BOM，再用 Commons CSV 解析（保留空行以区分纯空白行与 `,, ` 数据行），随后校验表头必需三列（trim、大小写敏感）、重复列、数据行字段数一致性，返回按必需列原始顺序排列的列名与未清理原始行。
-- **校验引擎**：`ValidationEngine` 是纯函数式逻辑，按「姓名必填 → 邮箱必填/格式」生成错误；只有无错误的记录才用清理后的邮箱小写参与去重，因此前面不合格的记录不会占用邮箱，重复记录错误中引用的 `N` 为首次通过校验记录的序号；邮箱输出保留原始大小写。
-- **持久化与事务**：`UploadService.process` 先解析和校验，全部通过后才写入 `uploads` 与 `validation_records`，并由 `@Transactional` 保证异常时不产生部分数据；`HistoryService` 按 `uploaded_at DESC, id DESC` 返回历史并支持详情与导出；`CsvExportService` 依据上传时保存的 `columns_json` 还原列顺序，导出无 BOM 的 UTF-8 CSV。
-- **前端交互**：`UploadPanel` 通过 `before-upload` 拦截手动上传并展示处理中状态与后端错误文案；`ResultPanel` 在前端完成筛选与分页，下载使用后端附件接口；`HistoryList` 与 `HistoryDetailView` 分别承载工作台历史列表与独立详情路由，刷新 `/history/:id` 由后端 `SpaForwardController` 转发到 `index.html`。
-- **数据库**：SQLite 两表设计、`schema.sql` 幂等初始化、Hikari 单连接池控制本地写锁竞争。
-- **验证证据**：后端 31 个自动化测试全部通过（解析 11、校验 8、导出 3、接口集成 9）；前端 `vue-tsc --noEmit` 与 `vite build` 通过；单端口构建后通过 `curl` 与浏览器端到端验证了上传、错误提示、筛选、下载、历史详情刷新与重启后历史可用性。
+## AI 生成内容的边界
 
-## 未使用 AI 的情况说明
-
-- 未使用 AI 生成或修改 `机试.doc` 原始需求文档。
-- 未让 AI 自动创建/推送远端 Git 仓库；按约定由使用者自行创建远端仓库并授权后推送。
-- 运行数据文件（`backend/data/csv-validator.db`）由程序运行产生，不属于 AI 生成的源码内容。
+- 全部实现代码、测试、脚本与文档初稿由 AI 生成；用户负责确认技术选型、方案/风险清单与决策点并授权编码。
+- 未让 AI 修改原始 `机试.doc`；未让 AI 创建或推送远端 Git 仓库（待使用者提供远端仓库地址并授权）。
+- 实际耗时、测试计数等文档数据均来自本次实际执行结果；详细说明见 [README.md](README.md)。
